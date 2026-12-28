@@ -33,9 +33,7 @@ async def test_openai_compat_retries_429_and_passes_extra_body() -> None:
             httpx.Response(
                 200,
                 json={
-                    "choices": [
-                        {"message": {"content": '{"winner": "A", "reasoning": "ok"}'}}
-                    ],
+                    "choices": [{"message": {"content": '{"winner": "A", "reasoning": "ok"}'}}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 12},
                 },
             ),

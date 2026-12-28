@@ -30,7 +30,7 @@ def test_pairwise_strict_fenced_extracted_and_think_block() -> None:
     assert r2.parsed_verdict["winner"] == "B"
 
     r3 = parse_judge_output(
-        '<think>Let me analyze both answers carefully.</think>\n'
+        "<think>Let me analyze both answers carefully.</think>\n"
         '{"winner": "TIE", "reasoning": "same"}',
         "pairwise",
     )

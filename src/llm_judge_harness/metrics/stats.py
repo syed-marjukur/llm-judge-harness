@@ -113,7 +113,9 @@ def krippendorffs_alpha_interval(reliability_matrix: np.ndarray) -> float | None
     d_o = obs_num / n_total_pairable
     arr = np.asarray(all_values, dtype=float)
     total_diffs = arr[:, None] - arr[None, :]
-    d_e = float(np.sum(total_diffs * total_diffs)) / float(n_total_pairable * (n_total_pairable - 1))
+    d_e = float(np.sum(total_diffs * total_diffs)) / float(
+        n_total_pairable * (n_total_pairable - 1)
+    )
 
     if d_e < 1e-12:
         return 1.0 if d_o < 1e-12 else 0.0

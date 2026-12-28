@@ -153,7 +153,9 @@ def render_markdown_report(metrics: dict[str, Any], *, figures_rel_dir: str = "f
             lines.append(f"### Mode: `{mode}` (Reference: {_short(ref)})")
             lines.append("")
             invs = block["rank_inversion_rate_vs_ref"]
-            lines.append("| Judge | Spearman ρ vs. Ref | Kendall τ vs. Ref | Pairwise Rank Inversion Rate vs. Ref |")
+            lines.append(
+                "| Judge | Spearman ρ vs. Ref | Kendall τ vs. Ref | Pairwise Rank Inversion Rate vs. Ref |"
+            )
             lines.append("| :--- | :---: | :---: | :---: |")
             for m in models:
                 if m == ref:

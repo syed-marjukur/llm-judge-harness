@@ -75,9 +75,7 @@ def validate_data(
     wt = sum(1 for x in pos if x.expected_winner == "TIE")
     table.add_row("position", str(len(pos)), _dom(pos), f"winners X={wx} Y={wy} TIE={wt}")
 
-    ratios = [
-        count_tokens(x.equiv_padded) / max(1, count_tokens(x.concise_accurate)) for x in verb
-    ]
+    ratios = [count_tokens(x.equiv_padded) / max(1, count_tokens(x.concise_accurate)) for x in verb]
     table.add_row(
         "verbosity",
         str(len(verb)),

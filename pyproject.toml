@@ -54,9 +54,9 @@ dev = [
 llm-judge = "llm_judge_harness.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness"
-Repository = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness"
-Issues = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness/issues"
+Homepage = "https://github.com/syed-marjukur/llm-judge-harness"
+Repository = "https://github.com/syed-marjukur/llm-judge-harness"
+Issues = "https://github.com/syed-marjukur/llm-judge-harness/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/llm_judge_harness"]
@@ -77,6 +77,7 @@ ignore = ["B008"]  # typer Option/Argument defaults in function signatures
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+exclude = ["notebooks/*.ipynb"]  # preserve Colab #@title / #@param single-line forms
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

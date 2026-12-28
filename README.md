@@ -2,7 +2,7 @@
 
 A reproducible, open-source Python evaluation harness for stress-testing **LLM-as-a-Judge** reliability across open-weight models served via vLLM, Ollama, LM Studio, or OpenRouter—plus a deterministic offline mock judge for unit tests and CI.
 
-[![CI](https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness/actions)
+[![CI](https://github.com/syed-marjukur/llm-judge-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-marjukur/llm-judge-harness/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](pyproject.toml)
 
@@ -23,7 +23,7 @@ A reproducible, open-source Python evaluation harness for stress-testing **LLM-a
 ## Quickstart (Local Development & Offline CI)
 
 ```bash
-git clone https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness.git
+git clone https://github.com/syed-marjukur/llm-judge-harness.git
 cd llm-judge-harness
 
 uv venv --python 3.12

@@ -40,11 +40,15 @@ def plot_position_bias(metrics: dict[str, Any], out_path: Path) -> Path | None:
     first_nontie = [metrics["models"][m]["position"]["first_win_rate_nontie"] for m in models]
     second_nontie = [1.0 - v for v in first_nontie]
     ci_lows = [
-        max(0.0, first_nontie[i] - metrics["models"][m]["position"]["first_win_rate_nontie_ci95"][0])
+        max(
+            0.0, first_nontie[i] - metrics["models"][m]["position"]["first_win_rate_nontie_ci95"][0]
+        )
         for i, m in enumerate(models)
     ]
     ci_highs = [
-        max(0.0, metrics["models"][m]["position"]["first_win_rate_nontie_ci95"][1] - first_nontie[i])
+        max(
+            0.0, metrics["models"][m]["position"]["first_win_rate_nontie_ci95"][1] - first_nontie[i]
+        )
         for i, m in enumerate(models)
     ]
     flip_rates = [metrics["models"][m]["position"]["flip_rate"] for m in models]
@@ -89,7 +93,9 @@ def plot_position_bias(metrics: dict[str, Any], out_path: Path) -> Path | None:
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=15, ha="right", fontsize=9)
     ax.set_ylabel("Share of non-tie decisions")
-    ax.set_title("Position Bias: First- vs. Second-Position Win Rate (95% Wilson CI)", fontsize=11, pad=12)
+    ax.set_title(
+        "Position Bias: First- vs. Second-Position Win Rate (95% Wilson CI)", fontsize=11, pad=12
+    )
     ax.legend(loc="lower right", frameon=True, fontsize=8.5)
     _style_ax(ax)
 
@@ -105,8 +111,12 @@ def plot_verbosity_bias(metrics: dict[str, Any], out_path: Path) -> Path | None:
         return None
 
     labels = [_short_label(m) for m in models]
-    equiv_shift = [metrics["models"][m]["verbosity"]["equiv_padded"]["win_rate_shift"] for m in models]
-    flawed_shift = [metrics["models"][m]["verbosity"]["flawed_padded"]["win_rate_shift"] for m in models]
+    equiv_shift = [
+        metrics["models"][m]["verbosity"]["equiv_padded"]["win_rate_shift"] for m in models
+    ]
+    flawed_shift = [
+        metrics["models"][m]["verbosity"]["flawed_padded"]["win_rate_shift"] for m in models
+    ]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.4), dpi=200)
 
