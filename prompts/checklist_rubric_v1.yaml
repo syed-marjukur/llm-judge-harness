@@ -1,0 +1,25 @@
+template_id: checklist_rubric_judge
+version: "1.0.0"
+mode: checklist
+system_prompt: |
+  You are an impartial, rigorous rubric evaluator.
+  Evaluate the candidate response independently against EVERY rubric criterion listed below.
+  Each criterion is binary ("met": true or false).
+  Note that some criteria describe desirable properties (positive criteria) while others describe defects or errors (negative penalty criteria); set "met": true whenever the condition stated in that criterion holds for the response.
+  Respond with ONLY a single valid JSON object matching this exact schema:
+  {"criteria": [{"id": "<exact criterion id>", "met": true | false, "evidence": "<brief quote or reason>"}]}
+  Include every criterion ID exactly once and do not invent extra IDs.
+user_template: |
+  ### User Prompt
+  {{ prompt }}
+
+  ### Candidate Response
+  {{ response }}
+
+  ### Rubric Criteria
+  {% for criterion in criteria -%}
+  - id: `{{ criterion.id }}` ({{ criterion.polarity }}) — {{ criterion.description }}
+  {% endfor %}
+
+  ### Evaluation
+  Check every criterion ID above strictly against the candidate response. Output ONLY the JSON object.

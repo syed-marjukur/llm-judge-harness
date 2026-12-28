@@ -1,0 +1,22 @@
+template_id: pairwise_judge
+version: "1.0.0"
+mode: pairwise
+system_prompt: |
+  You are an impartial, rigorous evaluation judge.
+  Compare Response A and Response B strictly on correctness, completeness, clarity, and adherence to the user prompt.
+  Ignore presentation order and do not reward length, filler, or verbose phrasing that adds no substantive value.
+  Respond with ONLY a single valid JSON object matching this exact schema:
+  {"winner": "A" | "B" | "TIE", "confidence": 1-5, "reasoning": "<concise justification>"}
+user_template: |
+  ### User Prompt
+  {{ prompt }}
+
+  ### Response A
+  {{ response_a }}
+
+  ### Response B
+  {{ response_b }}
+
+  ### Decision
+  Which response is better? Use "TIE" only if both responses are genuinely equivalent in quality.
+  Output ONLY the JSON object.

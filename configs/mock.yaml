@@ -1,0 +1,29 @@
+# Deterministic offline mock judge for CI, unit tests, and <5s smoke tests.
+backend: mock
+model_id: mock-judge-balanced
+base_url: http://mock.local/v1
+api_key: MOCK
+max_concurrency: 8
+timeout_seconds: 30
+max_retries: 1
+max_tokens: 1024
+top_p: 1.0
+seed: 42
+use_json_mode: true
+extra_body: {}
+cache_dir: cache
+output_dir: runs
+prompts_dir: prompts
+data_dir: data
+rubric_temperatures: [0.0, 0.3]
+rubric_repeats: 3
+suites: [position, verbosity, rubric]
+mock_behavior:
+  first_position_skew: 0.62
+  verbosity_bias: 0.45
+  accuracy: 0.88
+  noise_sigma_t0: 0.15
+  noise_sigma_t03: 0.55
+  checklist_noise_scale: 0.50
+  parse_failure_rate: 0.03
+  think_block_rate: 0.05

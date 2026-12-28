@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "llm-judge-harness"
+version = "0.1.0"
+description = "Reproducible evaluation harness for stress-testing LLM-as-a-Judge reliability (position bias, verbosity bias, rubric consistency) across open-weight models."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "llm-judge-harness contributors" }]
+keywords = [
+    "llm-as-a-judge",
+    "evaluation",
+    "benchmark",
+    "position-bias",
+    "verbosity-bias",
+    "rubrics",
+    "reproducibility",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "httpx>=0.27,<1.0",
+    "pydantic>=2.7,<3.0",
+    "pyyaml>=6.0,<7.0",
+    "jinja2>=3.1,<4.0",
+    "typer>=0.12,<1.0",
+    "rich>=13.7,<15.0",
+    "numpy>=1.26,<3.0",
+    "scipy>=1.13,<2.0",
+    "matplotlib>=3.9,<4.0",
+    "tiktoken>=0.7,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2,<9.0",
+    "pytest-asyncio>=0.23,<1.0",
+    "respx>=0.21,<1.0",
+    "ruff>=0.6,<1.0",
+    "nbformat>=5.10,<6.0",
+]
+
+[project.scripts]
+llm-judge = "llm_judge_harness.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness"
+Repository = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness"
+Issues = "https://github.com/<YOUR_GITHUB_USERNAME>/llm-judge-harness/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/llm_judge_harness"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008"]  # typer Option/Argument defaults in function signatures
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*.ipynb" = ["E501", "F811"]  # Colab #@param lines and cross-cell imports
+"src/llm_judge_harness/reporting.py" = ["E501"]  # Markdown table header strings
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"
