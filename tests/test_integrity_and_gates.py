@@ -220,3 +220,65 @@ def test_report_mock_provenance_banner() -> None:
 
     live_md = render_markdown_report(_fixture("openai_compat"))
     assert "synthetic `mock` judge runs" not in live_md
+
+
+def test_evaluate_policy_fails_closed_on_empty_or_all_skip() -> None:
+    policy = load_policy(REPO_ROOT / "configs" / "policy_default.yaml")
+
+    empty_res = evaluate_policy({}, policy)
+    assert empty_res.passed is False
+    assert empty_res.n_pass == 0
+    assert empty_res.n_fail == 0
+
+    all_skip_metrics = {
+        "model_order": ["m1"],
+        "models": {"m1": {"total_records": 0}},
+        "cross_judge": {"models": ["m1"], "by_mode": {}},
+    }
+    skip_res = evaluate_policy(all_skip_metrics, policy)
+    assert skip_res.passed is False
+    assert skip_res.n_pass == 0
+    assert skip_res.n_fail == 0
+    assert skip_res.n_skip > 0
+
+
+def test_verify_manifest_strict_fails_on_legacy_skip(tmp_path: Path) -> None:
+    run_dir = tmp_path / "legacy_run"
+    run_dir.mkdir()
+    traces_path = run_dir / "raw_traces.jsonl"
+    traces_path.write_text('{"dummy": true}\n', encoding="utf-8")
+    legacy_manifest = {
+        "run_id": "20261228T000000Z__legacy",
+        "created_utc": "2026-12-28T00:00:00+00:00",
+        "harness_version": "0.1.0",
+        "python_version": "3.12.0",
+        "git_sha": "c5efd3a",
+        "model_id": "legacy-model",
+        "backend": "mock",
+        "base_url": "http://mock.local/v1",
+        "suites": ["position"],
+        "prompt_hashes": {"pairwise": "a" * 64},
+        "prompt_versions": {"pairwise": "1.0.0"},
+        "config_snapshot": {},
+        "total_tasks": 1,
+        "cache_hits": 0,
+        "api_calls": 1,
+        "parse_failures": 0,
+        "request_errors": 0,
+        "think_block_count": 0,
+        "duration_seconds": 0.1,
+        "cache_file": "cache/legacy.jsonl",
+        "traces_file": "runs/legacy/raw_traces.jsonl",
+    }
+    (run_dir / "manifest.json").write_text(json.dumps(legacy_manifest), encoding="utf-8")
+
+    default_res = verify_run_manifest(run_dir, strict=False)
+    assert default_res.passed is True
+    assert any(c.status == "SKIP" for c in default_res.checks)
+
+    strict_res = verify_run_manifest(run_dir, strict=True)
+    assert strict_res.passed is False
+
+    cli_strict = runner.invoke(app, ["verify-manifest", str(run_dir), "--strict"])
+    assert cli_strict.exit_code == 1
+    assert "SKIP" in cli_strict.output

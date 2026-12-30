@@ -292,7 +292,7 @@ def evaluate_policy(
     n_skip = sum(1 for c in checks if c.status == "SKIP")
     return PolicyEvaluationResult(
         policy_name=policy.policy_name,
-        passed=(n_fail == 0),
+        passed=(n_fail == 0 and n_pass > 0),
         n_pass=n_pass,
         n_fail=n_fail,
         n_skip=n_skip,

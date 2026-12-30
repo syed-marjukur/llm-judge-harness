@@ -196,9 +196,14 @@ def verify_manifest_cmd(
     data_dir: Path | None = typer.Option(
         None, "--data-dir", help="Optional datasets directory to verify input dataset SHA-256s."
     ),
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help="Fail if any integrity check is SKIP (e.g., legacy manifest missing hashes).",
+    ),
 ) -> None:
     """Verify cryptographic SHA-256 integrity of a run's manifest, traces, and snapshots."""
-    result = verify_run_manifest(run_dir, data_dir=data_dir)
+    result = verify_run_manifest(run_dir, data_dir=data_dir, strict=strict)
     table = Table(title=f"Manifest Integrity Verification ({result.run_dir})")
     table.add_column("Check")
     table.add_column("Target")

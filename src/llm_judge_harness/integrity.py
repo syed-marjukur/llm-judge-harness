@@ -85,8 +85,12 @@ class ManifestVerificationResult(BaseModel):
 def verify_run_manifest(
     run_dir: str | Path,
     data_dir: str | Path | None = None,
+    strict: bool = False,
 ) -> ManifestVerificationResult:
-    """Verify manifest schema, traces SHA-256, line count, prompt snapshot, and datasets."""
+    """Verify manifest schema, traces SHA-256, line count, prompt snapshot, and datasets.
+
+    When strict=True, any SKIP check (e.g., legacy manifest missing hash fields) fails.
+    """
     run_path = Path(run_dir)
     manifest_path = run_path / "manifest.json"
     checks: list[ManifestCheck] = []
@@ -277,7 +281,10 @@ def verify_run_manifest(
                         )
                     )
 
-    passed = all(c.status != "FAIL" for c in checks)
+    if strict:
+        passed = all(c.status == "PASS" for c in checks)
+    else:
+        passed = all(c.status != "FAIL" for c in checks)
     return ManifestVerificationResult(
         run_dir=str(run_path),
         run_id=manifest.run_id,
