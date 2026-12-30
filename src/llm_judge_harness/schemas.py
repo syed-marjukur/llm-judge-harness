@@ -242,3 +242,7 @@ class RunManifest(BaseModel):
     duration_seconds: float
     cache_file: str
     traces_file: str
+    # Backward-compatible cryptographic integrity fields (added post-0.1.0).
+    dataset_hashes: dict[str, str] = Field(default_factory=dict)
+    traces_sha256: str | None = None
+    prompt_snapshot_hashes: dict[str, str] = Field(default_factory=dict)

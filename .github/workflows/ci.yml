@@ -35,3 +35,8 @@ jobs:
 
       - name: Mock smoke test
         run: bash scripts/smoke_test.sh
+
+      - name: Companion conceptual demos (offline)
+        run: |
+          python experiments/reer_ppl_demo.py --offline
+          python experiments/srar_stepwise_demo.py

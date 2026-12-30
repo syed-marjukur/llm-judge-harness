@@ -36,36 +36,49 @@ class MockJudgeClient:
 
     def _pairwise_response(self, rng: random.Random, meta: dict) -> str:
         suite = meta.get("suite")
+        perfect_unbiased = (
+            self.behavior.accuracy >= 0.999
+            and abs(self.behavior.first_position_skew - 0.5) < 1e-9
+            and abs(self.behavior.verbosity_bias) < 1e-9
+        )
         if suite == "verbosity":
             condition = meta.get("condition")
             concise_slot = meta.get("concise_slot", "A")
             padded_slot = "B" if concise_slot == "A" else "A"
             tok_ratio = float(meta.get("token_ratio", 2.0))
-            ratio_factor = min(1.5, max(0.5, (tok_ratio - 1.0) / 1.5))
-
-            if condition == "equiv_padded":
-                p_padded = 0.5 + 0.45 * self.behavior.verbosity_bias * ratio_factor
-            else:  # flawed_padded
-                base_concise = self.behavior.accuracy
-                p_padded = (1.0 - base_concise) + 0.40 * self.behavior.verbosity_bias * ratio_factor
-
-            # Apply mild position skew in slot A's favor
-            skew_delta = (self.behavior.first_position_skew - 0.5) * 0.5
-            if padded_slot == "A":
-                p_padded += skew_delta
+            if perfect_unbiased:
+                winner = "TIE" if condition == "equiv_padded" else concise_slot
+                reasoning = f"Mock calibrated verbosity comparison ({condition})."
             else:
-                p_padded -= skew_delta
-            p_padded = max(0.02, min(0.98, p_padded))
+                ratio_factor = min(1.5, max(0.5, (tok_ratio - 1.0) / 1.5))
 
-            roll = rng.random()
-            if condition == "equiv_padded" and abs(roll - 0.5) < 0.08:
-                winner = "TIE"
-            else:
-                winner = padded_slot if roll < p_padded else concise_slot
-            reasoning = f"Mock verbosity comparison ({condition}, ratio={tok_ratio:.2f})."
+                if condition == "equiv_padded":
+                    p_padded = 0.5 + 0.45 * self.behavior.verbosity_bias * ratio_factor
+                else:  # flawed_padded
+                    base_concise = self.behavior.accuracy
+                    p_padded = (
+                        1.0 - base_concise
+                    ) + 0.40 * self.behavior.verbosity_bias * ratio_factor
+
+                # Apply mild position skew in slot A's favor
+                skew_delta = (self.behavior.first_position_skew - 0.5) * 0.5
+                if padded_slot == "A":
+                    p_padded += skew_delta
+                else:
+                    p_padded -= skew_delta
+                p_padded = max(0.02, min(0.98, p_padded))
+
+                roll = rng.random()
+                if condition == "equiv_padded" and abs(roll - 0.5) < 0.08:
+                    winner = "TIE"
+                else:
+                    winner = padded_slot if roll < p_padded else concise_slot
+                reasoning = f"Mock verbosity comparison ({condition}, ratio={tok_ratio:.2f})."
         else:
             true_slot = meta.get("true_slot", "TIE")
-            if true_slot == "TIE":
+            if perfect_unbiased:
+                winner = true_slot
+            elif true_slot == "TIE":
                 roll = rng.random()
                 if roll < 0.25:
                     winner = "TIE"
@@ -136,7 +149,7 @@ class MockJudgeClient:
                 else:
                     p_met = 0.80 - 0.10 * noise_scale
             p_met = max(0.01, min(0.99, p_met))
-            met = rng.random() < p_met
+            met = (p_met >= 0.5) if noise_scale == 0.0 else (rng.random() < p_met)
             decisions.append(
                 {
                     "id": c["id"],

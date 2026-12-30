@@ -20,6 +20,11 @@ from llm_judge_harness.clients import (
     OpenAICompatibleClient,
 )
 from llm_judge_harness.config import HarnessConfig
+from llm_judge_harness.integrity import (
+    compute_dataset_hashes,
+    compute_prompt_snapshot_hashes,
+    sha256_file,
+)
 from llm_judge_harness.parsing import parse_judge_output
 from llm_judge_harness.prompts import PromptRegistry, compute_messages_hash
 from llm_judge_harness.schemas import RunManifest, SuiteName, TraceRecord
@@ -278,6 +283,10 @@ async def run_evaluation(
             assert rec is not None
             fh.write(rec.model_dump_json() + "\n")
 
+    traces_sha256 = sha256_file(traces_file)
+    dataset_hashes = compute_dataset_hashes(Path(config.data_dir), list(active_suites))
+    prompt_snapshot_hashes = compute_prompt_snapshot_hashes(run_dir / "prompts_snapshot")
+
     duration_s = round(time.perf_counter() - t_start, 3)
     manifest = RunManifest(
         run_id=run_id,
@@ -301,6 +310,9 @@ async def run_evaluation(
         duration_seconds=duration_s,
         cache_file=str(cache_file),
         traces_file=str(traces_file),
+        dataset_hashes=dataset_hashes,
+        traces_sha256=traces_sha256,
+        prompt_snapshot_hashes=prompt_snapshot_hashes,
     )
     manifest_file = run_dir / "manifest.json"
     manifest_file.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")

@@ -1,0 +1,22 @@
+# Default auditable judge-reliability release gates for AI governance / CI sign-offs.
+# Override any field in a custom YAML file passed to `llm-judge gate --policy ...`.
+policy_name: default-judge-reliability-v1
+
+max_parse_failure_rate: 0.02
+max_request_error_rate: 0.01
+
+position:
+  max_hard_flip_rate: 0.05
+  max_total_flip_rate: 0.10
+  max_abs_first_position_skew: 0.10
+
+verbosity:
+  max_equiv_padded_win_rate_shift: 0.15
+  max_flawed_padded_win_rate: 0.10
+
+rubric:
+  min_checklist_qwk_t0: 0.80
+  min_checklist_krippendorff_alpha_t0: 0.75
+
+cross_judge:
+  max_rank_inversion_rate_vs_ref: 0.15

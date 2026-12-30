@@ -12,6 +12,8 @@ from rich.console import Console
 from rich.table import Table
 
 from llm_judge_harness.config import load_config
+from llm_judge_harness.gates import evaluate_policy, load_policy, render_gate_markdown
+from llm_judge_harness.integrity import verify_run_manifest
 from llm_judge_harness.metrics import analyze_runs, save_metrics
 from llm_judge_harness.plotting import generate_all_plots
 from llm_judge_harness.reporting import write_markdown_report
@@ -170,11 +172,92 @@ def report_cmd(
     figures_rel_dir: str = typer.Option(
         "figures", "--figures-dir", help="Relative path to PNG figures from the report file."
     ),
+    policy_path: Path | None = typer.Option(
+        None, "--policy", help="Optional governance policy YAML to append gate summary table."
+    ),
 ) -> None:
     """Render README-ready Markdown summary tables from metrics.json."""
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    out = write_markdown_report(metrics, output_path, figures_rel_dir=figures_rel_dir)
+    policy_result = (
+        evaluate_policy(metrics, load_policy(policy_path)) if policy_path is not None else None
+    )
+    out = write_markdown_report(
+        metrics,
+        output_path,
+        figures_rel_dir=figures_rel_dir,
+        policy_result=policy_result,
+    )
     console.print(f"[green]Saved Markdown report:[/green] {out}")
+
+
+@app.command("verify-manifest")
+def verify_manifest_cmd(
+    run_dir: Path = typer.Argument(..., help="Path to a run directory containing manifest.json."),
+    data_dir: Path | None = typer.Option(
+        None, "--data-dir", help="Optional datasets directory to verify input dataset SHA-256s."
+    ),
+) -> None:
+    """Verify cryptographic SHA-256 integrity of a run's manifest, traces, and snapshots."""
+    result = verify_run_manifest(run_dir, data_dir=data_dir)
+    table = Table(title=f"Manifest Integrity Verification ({result.run_dir})")
+    table.add_column("Check")
+    table.add_column("Target")
+    table.add_column("Status", justify="center")
+    table.add_column("Detail")
+
+    for chk in result.checks:
+        color = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[chk.status]
+        table.add_row(chk.name, chk.target, f"[{color}]{chk.status}[/{color}]", chk.detail)
+    console.print(table)
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("gate")
+def gate_cmd(
+    metrics_path: Path = typer.Option(
+        Path("reports/metrics.json"), "--metrics", help="Path to metrics.json from `analyze`."
+    ),
+    policy_path: Path = typer.Option(
+        Path("configs/policy_default.yaml"), "--policy", help="Path to governance policy YAML."
+    ),
+    output_path: Path | None = typer.Option(
+        None, "--output", help="Optional destination path for Markdown gate sign-off summary."
+    ),
+) -> None:
+    """Evaluate metrics.json against governance policy thresholds (exit 0=PASS, 1=FAIL)."""
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    policy = load_policy(policy_path)
+    result = evaluate_policy(metrics, policy)
+
+    table = Table(title=f"Governance Gate: {result.policy_name}")
+    table.add_column("Model")
+    table.add_column("Gate")
+    table.add_column("Actual", justify="right")
+    table.add_column("Rule", justify="center")
+    table.add_column("Status", justify="center")
+    table.add_column("Detail")
+
+    for chk in result.checks:
+        color = {"PASS": "green", "FAIL": "red", "SKIP": "yellow"}[chk.status]
+        actual_str = "n/a" if chk.actual is None else f"{chk.actual:.4f}"
+        table.add_row(
+            chk.model_id.split("/")[-1],
+            chk.gate,
+            actual_str,
+            f"{chk.comparator} {chk.threshold:.4f}",
+            f"[{color}]{chk.status}[/{color}]",
+            chk.detail,
+        )
+    console.print(table)
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(render_gate_markdown(result), encoding="utf-8")
+        console.print(f"[green]Saved gate summary:[/green] {output_path}")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

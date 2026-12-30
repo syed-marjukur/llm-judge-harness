@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from llm_judge_harness.gates import PolicyEvaluationResult, render_gate_markdown
+
 
 def _fmt_pct(val: float | None) -> str:
     return "n/a" if val is None else f"{val * 100:.1f}%"
@@ -18,18 +20,37 @@ def _short(model_id: str) -> str:
     return f"`{model_id.split('/')[-1]}`"
 
 
-def render_markdown_report(metrics: dict[str, Any], *, figures_rel_dir: str = "figures") -> str:
+def render_markdown_report(
+    metrics: dict[str, Any],
+    *,
+    figures_rel_dir: str = "figures",
+    policy_result: PolicyEvaluationResult | None = None,
+) -> str:
     models: list[str] = metrics["model_order"]
+    has_mock = any(
+        metrics["models"][m].get("manifest", {}).get("backend") == "mock" for m in models
+    )
     lines: list[str] = [
         "# LLM-as-a-Judge Reliability Report",
         "",
-        "> Generated offline from content-hashed JSONL traces by `llm-judge report`.",
-        "",
-        "## 1. Run Provenance & Parse Reliability",
-        "",
-        "| Model | Backend | Total Calls | Cache Hits | Parse Failures | Request Errors | `<think>` Blocks | Prompt Hashes |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
+    if has_mock:
+        lines.extend(
+            [
+                "> **Note:** Includes synthetic `mock` judge runs for pipeline verification—not empirical LLM benchmark results.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "> Generated offline from content-hashed JSONL traces by `llm-judge report`.",
+            "",
+            "## 1. Run Provenance & Parse Reliability",
+            "",
+            "| Model | Backend | Total Calls | Cache Hits | Parse Failures | Request Errors | `<think>` Blocks | Prompt Hashes |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |",
+        ]
+    )
     for m in models:
         entry = metrics["models"][m]
         man = entry["manifest"]
@@ -192,6 +213,9 @@ def render_markdown_report(metrics: dict[str, Any], *, figures_rel_dir: str = "f
             )
         lines.append("")
 
+    if policy_result is not None:
+        lines.extend(["", render_gate_markdown(policy_result, heading_level=2).rstrip()])
+
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -200,9 +224,14 @@ def write_markdown_report(
     output_path: Path,
     *,
     figures_rel_dir: str = "figures",
+    policy_result: PolicyEvaluationResult | None = None,
 ) -> Path:
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    text = render_markdown_report(metrics, figures_rel_dir=figures_rel_dir)
+    text = render_markdown_report(
+        metrics,
+        figures_rel_dir=figures_rel_dir,
+        policy_result=policy_result,
+    )
     output_path.write_text(text, encoding="utf-8")
     return output_path

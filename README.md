@@ -8,6 +8,41 @@ A reproducible, open-source Python evaluation harness for stress-testing **LLM-a
 
 ---
 
+## Architecture & Research Lineage
+
+```mermaid
+flowchart LR
+    subgraph Failures["Forward Judge Failures"]
+        F1["Position Bias\n(A/B vs. B/A flips)"]
+        F2["Verbosity Bias\n(Padding & flawed length)"]
+        F3["Likert Drift & Hacking\n(1–10 noise, scalar collapse)"]
+        F4["Silent Harness Drops\n(Parse fails & template drift)"]
+    end
+
+    subgraph Research["Research Controls"]
+        R1["Writing-Zero\n(Order-swap consistency)"]
+        R2["RaR & SRaR\n(Weighted & step-wise rubrics)"]
+        R3["REER\n(Backward PPL search)"]
+        R4["OpenThoughts\n(Transparent harness audit)"]
+    end
+
+    subgraph Harness["llm-judge-harness"]
+        H1["840-Call Stress Test\n(56 pos + 112 verb + 672 rub)"]
+        H2["verify-manifest\n(SHA-256 trace & prompt check)"]
+        H3["llm-judge gate\n(CI / governance thresholds)"]
+        H4["experiments/\n(REER & SRaR offline demos)"]
+    end
+
+    F1 --> R1 --> H1
+    F2 --> R2 --> H1
+    F3 --> R2 --> H1
+    F3 --> R3 --> H4
+    F4 --> R4 --> H2
+    H1 --> H2 --> H3
+```
+
+---
+
 ## What It Stress-Tests
 
 | Suite | Design | Core Reliability Metrics |
@@ -80,8 +115,47 @@ llm-judge run --config configs/colab_vllm.yaml --retry-failed
 # 3. Compute metrics & publication-ready PNG charts strictly offline
 llm-judge analyze --runs-dir runs --output-dir reports
 
-# 4. Generate README-ready Markdown summary tables
+# 4. Generate README-ready Markdown summary tables (optionally embed gate summary)
 llm-judge report --metrics reports/metrics.json --output reports/REPORT.md
+llm-judge report --metrics reports/metrics.json --policy configs/policy_default.yaml --output reports/REPORT.md
+
+# 5. Verify cryptographic SHA-256 integrity of traces, prompt snapshots, and datasets
+llm-judge verify-manifest runs/<run_id> --data-dir data
+
+# 6. Enforce AI governance / CI policy gates (exit 0=PASS, 1=FAIL)
+llm-judge gate \
+  --metrics reports/metrics.json \
+  --policy configs/policy_default.yaml \
+  --output reports/GATE_SUMMARY.md
+```
+
+---
+
+## Empirical Results (Colab Pro Live Runs)
+
+> **No fabricated results:** This repository ships with a deterministic `mock` judge for offline CI and unit tests. Runs produced with `backend == "mock"` are automatically stamped with a synthetic-data provenance banner in `REPORT.md`.
+
+Live open-weight benchmark tables will be populated here after running [`notebooks/run_colab.ipynb`](notebooks/run_colab.ipynb) on Colab Pro GPUs:
+
+| Model | GPU | Position Flip Rate | First-Pos Skew | Verbosity Shift (`equiv_padded`) | Flawed Padded Win | Checklist QWK (`T=0.0`) | Parse Fail Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen/Qwen2.5-3B-Instruct` | T4 / L4 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| `Qwen/Qwen2.5-7B-Instruct` | L4 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| `Qwen/Qwen2.5-32B-Instruct-AWQ` | A100 / G4 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| `Qwen/Qwen3-30B-A3B-Instruct-2507` | A100 / G4 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+
+---
+
+## Companion Conceptual Experiments (`experiments/`)
+
+Lightweight standalone scripts illustrating paradigms beyond response-level grading:
+
+```bash
+# REER backward search objective: z* = argmin PPL(y | x, z) (offline toy LM by default)
+uv run python experiments/reer_ppl_demo.py --offline
+
+# SRaR step-attributed SUGGEST/PITFALL/BONUS credit vs. response-level RaR scalar collapse
+uv run python experiments/srar_stepwise_demo.py
 ```
 
 Recompute everything offline from existing traces anytime:
@@ -102,11 +176,13 @@ bash scripts/reproduce_report.sh runs reports
 
 ---
 
-## References & Inspiration
+## Research Documentation & References
 
-- *Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards* (`arXiv:2506.00103`) — bidirectional order-swap consistency auditing.
-- *Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains* (`arXiv:2507.17746`) — decomposed rubrics vs. Likert scoring and judge-scale shifts.
-- *Step-wise Rubric Rewards for LLM Reasoning* (`arXiv:2605.17291`) — cross-scale judge ranking flips and agreement diagnostics.
+- **Review Paper:** [`docs/review_paper.md`](docs/review_paper.md) — `01 / Problem` → `02 / Controls & Architecture` → `03 / Verification & Metrics`
+- **Literature Matrix:** [`docs/literature_matrix.md`](docs/literature_matrix.md) — side-by-side matrix of REER, Writing-Zero, RaR, SRaR, OpenThoughts, and 4 foundational bias papers
+- **Governance Control Plane:** [`docs/governance_control_plane.md`](docs/governance_control_plane.md) — threat-to-control mapping aligned with NIST AI RMF & ISO/IEC 42001
+- **Verified BibTeX:** [`docs/references.bib`](docs/references.bib) — 9 verified citations (`arXiv:2509.06160`, `2506.00103`, `2507.17746`, `2605.17291`, `2506.04178`, `2306.05685`, `2305.17926`, `2310.10076`, `2406.07791`)
+- **Citation Metadata:** [`CITATION.cff`](CITATION.cff)
 
 ## License
 
