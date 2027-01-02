@@ -37,7 +37,8 @@ try {
         (Join-Path $reportsBiased "figures\position_bias.png"),
         (Join-Path $reportsBiased "figures\verbosity_bias.png"),
         (Join-Path $reportsBiased "figures\rubric_variance.png"),
-        (Join-Path $reportsBiased "figures\cross_judge_correlation.png")
+        (Join-Path $reportsBiased "figures\cross_judge_correlation.png"),
+        (Join-Path $reportsBiased "figures\compute_vs_reliability.png")
     )
     foreach ($f in $expected) {
         if (-not (Test-Path $f)) {

@@ -46,12 +46,39 @@ class MockBehaviorConfig(BaseModel):
     think_block_rate: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
+class JepaConfig(BaseModel):
+    """Configuration for latent-energy JEPA judge scoring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    encoder_mode: Literal["mock", "hf_sentence", "hf_hidden_state"] = "mock"
+    encoder_model_id: str = "BAAI/bge-small-en-v1.5"
+    embedding_dim: int = Field(default=32, ge=8, le=4096)
+    energy_head_path: Path | None = None
+    device: str = "auto"
+    position_invariance_mode: Literal["symmetric", "asymmetric"] = "symmetric"
+    tie_margin: float = Field(default=0.05, ge=0.0, le=1.0)
+    estimated_llm_completion_tokens: int = Field(default=96, ge=1)
+
+
+class HybridSelectiveConfig(BaseModel):
+    """Configuration for VL-JEPA-inspired hybrid selective escalation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confidence_threshold_tau: float = Field(default=0.25, ge=0.0, le=2.0)
+    fallback_backend: Literal["mock", "openai_compat"] = "mock"
+    fallback_model_id: str | None = None
+    fallback_base_url: str | None = None
+    escalate_checklist_always: bool = False
+
+
 class HarnessConfig(BaseModel):
     """Top-level evaluation harness configuration."""
 
     model_config = ConfigDict(extra="forbid")
 
-    backend: Literal["openai_compat", "mock"] = "openai_compat"
+    backend: Literal["openai_compat", "mock", "jepa_latent", "hybrid_selective"] = "openai_compat"
     model_id: str
     base_url: str = "http://localhost:8000/v1"
     api_key: str = "EMPTY"
@@ -71,6 +98,8 @@ class HarnessConfig(BaseModel):
     rubric_repeats: int = Field(default=3, ge=1, le=10)
     suites: list[SuiteName] = Field(default_factory=lambda: ["position", "verbosity", "rubric"])
     mock_behavior: MockBehaviorConfig = Field(default_factory=MockBehaviorConfig)
+    jepa: JepaConfig = Field(default_factory=JepaConfig)
+    hybrid: HybridSelectiveConfig = Field(default_factory=HybridSelectiveConfig)
 
     def model_slug(self) -> str:
         """Filesystem-safe slug derived from model_id."""

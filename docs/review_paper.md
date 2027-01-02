@@ -51,6 +51,16 @@ Guha et al. release `OpenThoughts3-1.2M`, `OpenThinker3-7B`, and harness-sensiti
 
 - **Repo Mapping:** Versioned Jinja2 prompt templates (`prompts/*.yaml`) hashed with SHA-256 and snapshotted into every run folder, deterministic `tiktoken` (`cl100k_base`) token-ratio accounting, `<think>...</think>` stripping logged via `had_think_block`, and explicit `verify-manifest` tamper checks.
 
+### 2.6 JEPA & Latent Predictive Evaluation (`arXiv:2506.09985` – `2612.35332`)
+While REER, Writing-Zero, RaR, and SRaR harden **token-space** judging and reasoning, Joint Embedding Predictive Architectures (JEPAs)—originally proposed by LeCun (OpenReview v0.9.2, 2022) and scaled in **V-JEPA 2** (Assran et al., `arXiv:2506.09985`)—shift prediction from raw surface tokens into abstract latent representation space. Several 2025–2026 architectures map directly onto LLM-as-a-Judge reliability and compute efficiency:
+
+- **LLM-JEPA (`arXiv:2509.14252`, Huang, LeCun, & Balestriero):** Augments next-token prediction with a latent predictive loss between paired views $(v_1, v_2)$ using a packed additive two-view attention mask (blocking cross-view attention), tied-weight `[PRED]` tokens ($k \in \{0, 1, 2\}$), and random JEPA-loss dropout (`LD ∈ [0.5, 0.75]`):
+  $$\mathcal{L}_{\text{LLM-JEPA}} = \gamma\,\mathcal{L}_{\text{NTP}} + \lambda\left(1 - \cos\!\left(\mathrm{Pred}(\mathrm{Enc}(v_1)),\ \mathrm{Enc}(v_2)\right)\right), \qquad \gamma > 0$$
+  Pairing `(prompt + concise_accurate, prompt + equiv_padded)` and `(prompt + response, verdict)` hardens judges against padding shortcuts while keeping `γ > 0` to anchor generative decoding. Implemented in [`training/llm_jepa_loss.py`](../training/llm_jepa_loss.py) and [`notebooks/train_llm_jepa_judge.ipynb`](../notebooks/train_llm_jepa_judge.ipynb).
+- **VL-JEPA (`arXiv:2512.10942`, Chen et al.):** Demonstrates selective decoding guided by latent prediction confidence, avoiding expensive autoregressive token generation when latent embeddings already agree. Mirrored in [`HybridSelectiveJudgeClient`](../src/llm_judge_harness/clients/hybrid_selective.py), which fast-paths high-margin items (`latent_margin >= tau`) and escalates ambiguous items to the generative LLM judge—tracked in `reports/figures/compute_vs_reliability.png`.
+- **JEPA-Reasoner (`arXiv:2512.19171`, Liu, Chen, & Woodruff), PEARL (`arXiv:2604.08065`, Adhikari & Lapata), & TD-JEPA (`arXiv:2510.00739`, Bagatella et al.):** Decouple latent reasoning and predictive embeddings from surface token generation and reward myopia. Illustrated conceptually in [`experiments/reer_latent_vs_ppl_demo.py`](../experiments/reer_latent_vs_ppl_demo.py) (surface token copying vs. faithful paraphrase under latent similarity).
+- **LR-JEPA (`arXiv:2612.35332`, Laitenberger, Haller, & Akbik) & LeJEPA (`arXiv:2511.08544`, Balestriero & LeCun):** Address dimensional collapse in latent spaces via **SIGReg** (Sketched Isotropic Gaussian Regularization), eliminating fragile momentum-teacher heuristics. Reflected in [`experiments/jepa_energy_head_demo.py`](../experiments/jepa_energy_head_demo.py) and the SVD Roy-Vetterli effective-rank collapse monitor in [`src/llm_judge_harness/metrics/latent.py`](../src/llm_judge_harness/metrics/latent.py).
+
 ---
 
 ## 03 / Verification & Metrics — The 840-Call Diagnostic Protocol

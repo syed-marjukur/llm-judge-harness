@@ -20,6 +20,21 @@ def _short(model_id: str) -> str:
     return f"`{model_id.split('/')[-1]}`"
 
 
+def _is_synthetic_model(manifest: dict[str, Any]) -> bool:
+    """Return True if a run relies on any mock judge, mock encoder, or mock fallback."""
+    backend = manifest.get("backend")
+    if backend == "mock":
+        return True
+    snap = manifest.get("config_snapshot") or {}
+    if backend == "jepa_latent":
+        return (snap.get("jepa") or {}).get("encoder_mode") == "mock"
+    if backend == "hybrid_selective":
+        jepa_mock = (snap.get("jepa") or {}).get("encoder_mode") == "mock"
+        fb_mock = (snap.get("hybrid") or {}).get("fallback_backend") == "mock"
+        return bool(jepa_mock or fb_mock)
+    return False
+
+
 def render_markdown_report(
     metrics: dict[str, Any],
     *,
@@ -27,9 +42,7 @@ def render_markdown_report(
     policy_result: PolicyEvaluationResult | None = None,
 ) -> str:
     models: list[str] = metrics["model_order"]
-    has_mock = any(
-        metrics["models"][m].get("manifest", {}).get("backend") == "mock" for m in models
-    )
+    has_mock = any(_is_synthetic_model(metrics["models"][m].get("manifest", {})) for m in models)
     lines: list[str] = [
         "# LLM-as-a-Judge Reliability Report",
         "",
@@ -215,6 +228,45 @@ def render_markdown_report(
 
     if policy_result is not None:
         lines.extend(["", render_gate_markdown(policy_result, heading_level=2).rstrip()])
+
+    # JEPA Latent Invariance & Selective Judging
+    latent_models = [m for m in models if metrics["models"][m].get("latent")]
+    if latent_models:
+        lines.extend(
+            [
+                "",
+                "## 7. JEPA Latent Invariance & Selective Judging",
+                "",
+                "| Model | `cos(c, equiv)` | `cos(c, flawed)` | Sep. Gap | Swap Drift (Mean) | Eff. Rank (Norm) | Collapse? | Escalation Rate | Tokens Saved |",
+                "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            ]
+        )
+        for m in latent_models:
+            lat = metrics["models"][m]["latent"]
+            erank_str = (
+                f"{lat['effective_rank']:.2f} ({lat['normalized_effective_rank']:.2f})"
+                if lat.get("effective_rank") is not None
+                else "n/a"
+            )
+            collapse_str = "YES" if lat.get("collapse_detected") else "no"
+            saved_str = f"{lat.get('total_decoded_tokens_saved', 0):,} ({lat.get('token_savings_pct', 0.0):.1f}%)"
+            lines.append(
+                f"| {_short(m)} | {_fmt_num(lat.get('mean_cos_concise_vs_equiv'))} | "
+                f"{_fmt_num(lat.get('mean_cos_concise_vs_flawed'))} | "
+                f"{_fmt_num(lat.get('latent_separation_gap'))} | "
+                f"{_fmt_num(lat.get('mean_energy_swap_drift'), 5)} | "
+                f"{erank_str} | {collapse_str} | {_fmt_pct(lat.get('escalation_rate'))} | "
+                f"{saved_str} |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## Compute vs. Reliability Frontier",
+            "",
+            f"![Compute vs Reliability]({figures_rel_dir}/compute_vs_reliability.png)",
+        ]
+    )
 
     return "\n".join(lines).rstrip() + "\n"
 

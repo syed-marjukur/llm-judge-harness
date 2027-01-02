@@ -14,6 +14,8 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 from llm_judge_harness import __version__
 from llm_judge_harness.cache import JsonlResponseCache, build_cache_key
 from llm_judge_harness.clients import (
+    HybridSelectiveJudgeClient,
+    JepaLatentJudgeClient,
     JudgeClient,
     JudgeRequest,
     MockJudgeClient,
@@ -47,10 +49,29 @@ def _detect_git_sha() -> str | None:
 
 
 def make_client(config: HarnessConfig) -> JudgeClient:
+    seed = config.seed if config.seed is not None else 42
     if config.backend == "mock":
-        return MockJudgeClient(
-            behavior=config.mock_behavior,
-            seed=config.seed if config.seed is not None else 42,
+        return MockJudgeClient(behavior=config.mock_behavior, seed=seed)
+    if config.backend == "jepa_latent":
+        return JepaLatentJudgeClient(jepa_config=config.jepa, seed=seed)
+    if config.backend == "hybrid_selective":
+        latent_client = JepaLatentJudgeClient(jepa_config=config.jepa, seed=seed)
+        if config.hybrid.fallback_backend == "mock":
+            fallback: JudgeClient = MockJudgeClient(behavior=config.mock_behavior, seed=seed)
+        else:
+            fallback = OpenAICompatibleClient(
+                model_id=config.hybrid.fallback_model_id or config.model_id,
+                base_url=config.hybrid.fallback_base_url or config.base_url,
+                api_key=config.api_key,
+                max_concurrency=config.max_concurrency,
+                timeout_seconds=config.timeout_seconds,
+                max_retries=config.max_retries,
+                use_json_mode=config.use_json_mode,
+            )
+        return HybridSelectiveJudgeClient(
+            latent_client=latent_client,
+            fallback_client=fallback,
+            hybrid_config=config.hybrid,
         )
     return OpenAICompatibleClient(
         model_id=config.model_id,
@@ -128,6 +149,14 @@ async def run_evaluation(
         tpl = registry.get(task.mode)
         messages = tpl.render_messages(task.template_context)
         msg_hash = compute_messages_hash(messages)
+        # Preserve byte-identical cache keys for mock and openai_compat runs.
+        key_extra_body = config.extra_body
+        if config.backend in {"jepa_latent", "hybrid_selective"}:
+            key_extra_body = {
+                **config.extra_body,
+                "__jepa__": config.jepa.model_dump(mode="json"),
+                "__hybrid__": config.hybrid.model_dump(mode="json"),
+            }
         cache_key = build_cache_key(
             model_id=config.model_id,
             backend=config.backend,
@@ -143,7 +172,7 @@ async def run_evaluation(
             suite=task.suite,
             item_id=task.item_id,
             variant_id=task.variant_id,
-            extra_body=config.extra_body,
+            extra_body=key_extra_body,
         )
 
         if cache is not None:
@@ -170,8 +199,23 @@ async def run_evaluation(
             seed=config.seed,
             extra_body=config.extra_body,
             debug_meta=task.debug_meta,
+            template_context=task.template_context,
         )
         response = await client.evaluate(request)
+        tel = response.telemetry or {}
+        default_inf_mode = (
+            "generative_llm" if config.backend in {"mock", "openai_compat"} else config.backend
+        )
+        telemetry_kwargs = {
+            "inference_mode": tel.get("inference_mode", default_inf_mode),
+            "energy_a": tel.get("energy_a"),
+            "energy_b": tel.get("energy_b"),
+            "latent_margin": tel.get("latent_margin"),
+            "embedding_cosine_sim": tel.get("embedding_cosine_sim"),
+            "escalated_to_llm": tel.get("escalated_to_llm"),
+            "decoded_tokens_saved": tel.get("decoded_tokens_saved"),
+            "latent_repr": tel.get("latent_repr"),
+        }
 
         if response.error is not None:
             record = TraceRecord(
@@ -203,6 +247,7 @@ async def run_evaluation(
                 prompt_tokens=response.prompt_tokens,
                 completion_tokens=response.completion_tokens,
                 metadata=task.metadata,
+                **telemetry_kwargs,
             )
         else:
             parsed = parse_judge_output(
@@ -241,6 +286,7 @@ async def run_evaluation(
                 parsed_verdict=parsed.parsed_verdict,
                 checklist_score=parsed.checklist_score,
                 metadata=task.metadata,
+                **telemetry_kwargs,
             )
 
         if cache is not None:

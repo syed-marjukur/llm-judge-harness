@@ -40,3 +40,5 @@ jobs:
         run: |
           python experiments/reer_ppl_demo.py --offline
           python experiments/srar_stepwise_demo.py
+          python experiments/reer_latent_vs_ppl_demo.py
+          python experiments/jepa_energy_head_demo.py

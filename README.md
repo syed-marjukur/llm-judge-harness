@@ -24,13 +24,16 @@ flowchart LR
         R2["RaR & SRaR\n(Weighted & step-wise rubrics)"]
         R3["REER\n(Backward PPL search)"]
         R4["OpenThoughts\n(Transparent harness audit)"]
+        R5["JEPA Family\n(LLM-JEPA / VL-JEPA /\nLR-JEPA / LeJEPA)"]
     end
 
     subgraph Harness["llm-judge-harness"]
         H1["840-Call Stress Test\n(56 pos + 112 verb + 672 rub)"]
         H2["verify-manifest\n(SHA-256 trace & prompt check)"]
         H3["llm-judge gate\n(CI / governance thresholds)"]
-        H4["experiments/\n(REER & SRaR offline demos)"]
+        H4["experiments/\n(REER, SRaR & JEPA demos)"]
+        H5["jepa_latent & hybrid_selective\n+ metrics/latent.py\n+ compute_vs_reliability.png"]
+        H6["training/llm_jepa_loss.py\n+ train_llm_jepa_judge.ipynb"]
     end
 
     F1 --> R1 --> H1
@@ -38,7 +41,12 @@ flowchart LR
     F3 --> R2 --> H1
     F3 --> R3 --> H4
     F4 --> R4 --> H2
+    F1 --> R5 --> H5
+    F2 --> R5 --> H6
+    R5 --> H4
     H1 --> H2 --> H3
+    H5 --> H2
+    H6 -. checkpoints .-> H1
 ```
 
 ---
@@ -68,6 +76,9 @@ uv pip install -e ".[dev]"
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest -q
+
+# Optional: install JEPA / PyTorch / PEFT extras for Colab GPU encoders & training
+uv pip install -e ".[dev,jepa]"
 
 # End-to-end <5s mock pipeline: validate -> run -> analyze -> report
 bash scripts/smoke_test.sh
@@ -127,7 +138,18 @@ llm-judge gate \
   --metrics reports/metrics.json \
   --policy configs/policy_default.yaml \
   --output reports/GATE_SUMMARY.md
+
+# 7. Optional JEPA latent-energy & VL-JEPA-inspired selective judging profiles
+llm-judge run --config configs/jepa_latent.yaml
+llm-judge run --config configs/hybrid_selective.yaml
 ```
+
+### Modular JEPA Integration (Offline CI + Colab GPU)
+
+- **Latent-Energy Judge (`configs/jepa_latent.yaml`):** Non-generative `JepaLatentJudgeClient` with deterministic offline `mock` embeddings (zero downloads) and lazy-imported `hf_sentence` / `hf_hidden_state` GPU encoders (`[jepa]` extra). Symmetric scoring guarantees order-invariant pairwise energies (`flip_rate = 0.0`).
+- **Hybrid Selective Judge (`configs/hybrid_selective.yaml`):** `HybridSelectiveJudgeClient` scores in latent space first and escalates to the generative LLM judge only when `latent_margin < tau`, logging `inference_mode`, `energy_a`, `energy_b`, `embedding_cosine_sim`, `escalated_to_llm`, and `decoded_tokens_saved`.
+- **LLM-JEPA Judge-Hardening Training:** [`training/llm_jepa_loss.py`](training/llm_jepa_loss.py) implements the pure-NumPy + optional-PyTorch/PEFT `γ·L_NTP + λ·(1 - cos(Pred(Enc(v1)), Enc(v2)))` objective (`arXiv:2509.14252`) with a packed two-view additive mask, tied `[PRED]` tokens (`k ∈ {0, 1, 2}`), and random JEPA-loss dropout (`LD`). Run the controlled SFT vs. LLM-JEPA A/B experiment on Colab Pro using [`notebooks/train_llm_jepa_judge.ipynb`](notebooks/train_llm_jepa_judge.ipynb).
+- **Latent Metrics & Frontier Plot:** [`metrics/latent.py`](src/llm_judge_harness/metrics/latent.py) reports concise-vs-`equiv_padded` vs. concise-vs-`flawed_padded` separation, `XY`/`YX` order energy drift, Roy-Vetterli effective rank / collapse detection, escalation rate, and decoded tokens saved, plotted in `reports/figures/compute_vs_reliability.png`.
 
 ---
 
@@ -156,6 +178,12 @@ uv run python experiments/reer_ppl_demo.py --offline
 
 # SRaR step-attributed SUGGEST/PITFALL/BONUS credit vs. response-level RaR scalar collapse
 uv run python experiments/srar_stepwise_demo.py
+
+# JEPA vs. raw token PPL (target-leakage copying vs. faithful paraphrase)
+uv run python experiments/reer_latent_vs_ppl_demo.py
+
+# JEPA energy head: raw cosine vs. unregularized vs. SIGReg-regularized (LeJEPA / LR-JEPA)
+uv run python experiments/jepa_energy_head_demo.py
 ```
 
 Recompute everything offline from existing traces anytime:
@@ -179,9 +207,9 @@ bash scripts/reproduce_report.sh runs reports
 ## Research Documentation & References
 
 - **Review Paper:** [`docs/review_paper.md`](docs/review_paper.md) — `01 / Problem` → `02 / Controls & Architecture` → `03 / Verification & Metrics`
-- **Literature Matrix:** [`docs/literature_matrix.md`](docs/literature_matrix.md) — side-by-side matrix of REER, Writing-Zero, RaR, SRaR, OpenThoughts, and 4 foundational bias papers
+- **Literature Matrix:** [`docs/literature_matrix.md`](docs/literature_matrix.md) — side-by-side matrix covering REER, Writing-Zero, RaR, SRaR, OpenThoughts, 4 foundational bias papers, and 9 JEPA / latent-predictive papers
 - **Governance Control Plane:** [`docs/governance_control_plane.md`](docs/governance_control_plane.md) — threat-to-control mapping aligned with NIST AI RMF & ISO/IEC 42001
-- **Verified BibTeX:** [`docs/references.bib`](docs/references.bib) — 9 verified citations (`arXiv:2509.06160`, `2506.00103`, `2507.17746`, `2605.17291`, `2506.04178`, `2306.05685`, `2305.17926`, `2310.10076`, `2406.07791`)
+- **Verified BibTeX:** [`docs/references.bib`](docs/references.bib) — 18 verified citations (core reasoning/judge papers + `LLM-JEPA 2509.14252`, `LR-JEPA 2612.35332`, `JEPA-Reasoner 2512.19171`, `VL-JEPA 2512.10942`, `V-JEPA 2 2506.09985`, `TD-JEPA 2510.00739`, `PEARL 2604.08065`, `LeJEPA 2511.08544`, and LeCun 2022)
 - **Citation Metadata:** [`CITATION.cff`](CITATION.cff)
 
 ## License

@@ -212,6 +212,15 @@ class TraceRecord(BaseModel):
     parsed_verdict: dict[str, Any] | None = None
     checklist_score: ChecklistScoreBreakdown | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    # Backward-compatible optional JEPA / selective-judging telemetry fields.
+    inference_mode: str | None = None
+    energy_a: float | None = None
+    energy_b: float | None = None
+    latent_margin: float | None = None
+    embedding_cosine_sim: float | None = None
+    escalated_to_llm: bool | None = None
+    decoded_tokens_saved: int | None = None
+    latent_repr: list[float] | None = None
 
     @property
     def is_ok(self) -> bool:

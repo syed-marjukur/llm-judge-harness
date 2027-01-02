@@ -298,6 +298,108 @@ def plot_cross_judge_correlation(metrics: dict[str, Any], out_path: Path) -> Pat
     return out_path
 
 
+def plot_compute_vs_reliability(metrics: dict[str, Any], out_path: Path) -> Path | None:
+    models = list(metrics.get("model_order", []))
+    if not models:
+        return None
+
+    mode_colors = {
+        "generative_llm": _BLUE,
+        "jepa_latent": _TEAL,
+        "hybrid_selective": _ORANGE,
+    }
+    mode_labels = {
+        "generative_llm": "Generative LLM",
+        "jepa_latent": "JEPA Latent-Energy",
+        "hybrid_selective": "Hybrid Selective (JEPA + LLM)",
+    }
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.4), dpi=200)
+    seen_modes: set[str] = set()
+    plotted_a = False
+    plotted_b = False
+
+    for m in models:
+        entry = metrics["models"][m]
+        comp = entry.get("compute") or {}
+        lat_ms = float(comp.get("mean_latency_ms") or 0.0)
+        decoded = int(comp.get("total_decoded_tokens") or 0)
+        inf_mode = str(comp.get("dominant_inference_mode") or "generative_llm")
+        color = mode_colors.get(inf_mode, _PURPLE)
+        legend_lbl = mode_labels.get(inf_mode, inf_mode) if inf_mode not in seen_modes else None
+        seen_modes.add(inf_mode)
+
+        pos = entry.get("position")
+        if pos and pos.get("consistent_only_accuracy") is not None:
+            y_acc = float(pos["consistent_only_accuracy"])
+            ax1.scatter(
+                lat_ms,
+                y_acc,
+                s=95,
+                color=color,
+                edgecolors="white",
+                linewidth=1.2,
+                label=legend_lbl,
+                zorder=4,
+            )
+            ax1.annotate(
+                f"{_short_label(m)}\n({decoded:,} tok)",
+                (lat_ms, y_acc),
+                xytext=(6, 4),
+                textcoords="offset points",
+                fontsize=7.5,
+                color="#333333",
+            )
+            plotted_a = True
+            legend_lbl = None
+
+        rub = entry.get("rubric") or {}
+        cl_t0 = rub.get("conditions", {}).get("checklist_T0.0")
+        if cl_t0 and cl_t0.get("cohens_kappa_quadratic") is not None:
+            y_qwk = float(cl_t0["cohens_kappa_quadratic"])
+            ax2.scatter(
+                decoded,
+                y_qwk,
+                s=95,
+                color=color,
+                edgecolors="white",
+                linewidth=1.2,
+                label=legend_lbl,
+                zorder=4,
+            )
+            ax2.annotate(
+                _short_label(m),
+                (decoded, y_qwk),
+                xytext=(6, 4),
+                textcoords="offset points",
+                fontsize=7.5,
+                color="#333333",
+            )
+            plotted_b = True
+
+    ax1.set_xlabel("Mean per-call latency (ms)")
+    ax1.set_ylabel("Order-consistent accuracy")
+    ax1.set_ylim(0.0, 1.08)
+    ax1.set_title("A. Latency vs. Order-Consistent Accuracy", fontsize=10.5)
+    if plotted_a:
+        ax1.legend(loc="lower right", fontsize=8)
+    _style_ax(ax1)
+
+    ax2.set_xlabel("Total decoded completion tokens")
+    ax2.set_ylabel("Checklist QWK (T=0.0)")
+    ax2.set_ylim(-0.05, 1.08)
+    ax2.axhline(0.80, color=_GRAY, linestyle="--", linewidth=1.1, label="QWK = 0.80 gate")
+    ax2.set_title("B. Decoded Tokens vs. Rubric Agreement", fontsize=10.5)
+    if plotted_b:
+        ax2.legend(loc="lower right", fontsize=8)
+    _style_ax(ax2)
+
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=200)
+    plt.close(fig)
+    return out_path
+
+
 def generate_all_plots(metrics: dict[str, Any], output_dir: Path) -> list[Path]:
     fig_dir = Path(output_dir) / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
@@ -307,6 +409,7 @@ def generate_all_plots(metrics: dict[str, Any], output_dir: Path) -> list[Path]:
         (plot_verbosity_bias, "verbosity_bias.png"),
         (plot_rubric_variance, "rubric_variance.png"),
         (plot_cross_judge_correlation, "cross_judge_correlation.png"),
+        (plot_compute_vs_reliability, "compute_vs_reliability.png"),
     ]:
         path = builder(metrics, fig_dir / fname)
         if path is not None:

@@ -26,6 +26,7 @@ test -f "${TMP_DIR}/reports_biased/figures/position_bias.png"
 test -f "${TMP_DIR}/reports_biased/figures/verbosity_bias.png"
 test -f "${TMP_DIR}/reports_biased/figures/rubric_variance.png"
 test -f "${TMP_DIR}/reports_biased/figures/cross_judge_correlation.png"
+test -f "${TMP_DIR}/reports_biased/figures/compute_vs_reliability.png"
 
 set +e
 llm-judge gate \

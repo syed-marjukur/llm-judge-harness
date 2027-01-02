@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from llm_judge_harness.metrics.latent import compute_cost_summary, compute_latent_metrics
 from llm_judge_harness.metrics.position import compute_position_metrics
 from llm_judge_harness.metrics.rubric import compute_cross_judge_metrics, compute_rubric_metrics
 from llm_judge_harness.metrics.verbosity import compute_verbosity_metrics
@@ -80,6 +81,8 @@ def analyze_runs(runs_dir: Path) -> dict[str, Any]:
             "position": compute_position_metrics(pos_traces) if pos_traces else None,
             "verbosity": compute_verbosity_metrics(verb_traces) if verb_traces else None,
             "rubric": compute_rubric_metrics(rub_traces) if rub_traces else None,
+            "latent": compute_latent_metrics(traces),
+            "compute": compute_cost_summary(traces),
             "total_records": len(traces),
             "parse_failures": sum(
                 1 for t in traces if t.parse_status == "failed" and t.request_error is None

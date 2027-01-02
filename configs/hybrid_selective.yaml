@@ -1,0 +1,54 @@
+# VL-JEPA-inspired hybrid selective judge (latent fast-path + LLM escalation on low margin).
+# For Colab Pro GPU runs, set:
+#   jepa:
+#     encoder_mode: hf_sentence
+#     encoder_model_id: BAAI/bge-small-en-v1.5
+#     device: cuda
+#   hybrid:
+#     confidence_threshold_tau: 0.25
+#     fallback_backend: openai_compat
+#     fallback_model_id: Qwen/Qwen2.5-7B-Instruct
+#     fallback_base_url: http://localhost:8000/v1
+backend: hybrid_selective
+model_id: hybrid-jepa-selective-mock
+base_url: http://localhost:8000/v1
+api_key: ${OPENAI_API_KEY:-MOCK}
+max_concurrency: 8
+timeout_seconds: 120
+max_retries: 3
+max_tokens: 1024
+top_p: 1.0
+seed: 42
+use_json_mode: true
+extra_body: {}
+cache_dir: cache
+output_dir: runs
+prompts_dir: prompts
+data_dir: data
+rubric_temperatures: [0.0, 0.3]
+rubric_repeats: 3
+suites: [position, verbosity, rubric]
+mock_behavior:
+  first_position_skew: 0.55
+  verbosity_bias: 0.15
+  accuracy: 0.92
+  noise_sigma_t0: 0.10
+  noise_sigma_t03: 0.40
+  checklist_noise_scale: 0.25
+  parse_failure_rate: 0.01
+  think_block_rate: 0.0
+jepa:
+  encoder_mode: mock
+  encoder_model_id: BAAI/bge-small-en-v1.5
+  embedding_dim: 32
+  energy_head_path: null
+  device: auto
+  position_invariance_mode: symmetric
+  tie_margin: 0.05
+  estimated_llm_completion_tokens: 96
+hybrid:
+  confidence_threshold_tau: 0.25
+  fallback_backend: mock
+  fallback_model_id: null
+  fallback_base_url: null
+  escalate_checklist_always: false

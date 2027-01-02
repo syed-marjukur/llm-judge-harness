@@ -42,6 +42,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+jepa = [
+    "torch>=2.3",
+    "transformers>=4.44",
+    "peft>=0.12",
+    "sentence-transformers>=3.0",
+    "accelerate>=0.33",
+    "datasets>=2.20",
+]
 dev = [
     "pytest>=8.2,<9.0",
     "pytest-asyncio>=0.23,<1.0",
@@ -64,7 +72,7 @@ packages = ["src/llm_judge_harness"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "training"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
@@ -81,5 +89,6 @@ exclude = ["notebooks/*.ipynb"]  # preserve Colab #@title / #@param single-line 
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers"

@@ -19,6 +19,7 @@ class JudgeRequest:
     seed: int | None = None
     extra_body: dict[str, Any] = field(default_factory=dict)
     debug_meta: dict[str, Any] = field(default_factory=dict)
+    template_context: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class JudgeResponse:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
+    telemetry: dict[str, Any] = field(default_factory=dict)
 
 
 class JudgeClient(Protocol):
