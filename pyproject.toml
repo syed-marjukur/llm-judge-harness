@@ -5,13 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "llm-judge-harness"
 version = "0.1.0"
-description = "Reproducible evaluation harness for stress-testing LLM-as-a-Judge reliability (position bias, verbosity bias, rubric consistency) across open-weight models."
+description = "Reproducible 840-call LLM-as-a-Judge & JEPA reliability harness auditing position/verbosity bias, rubric consistency, latent-energy & selective judging, SHA-256 trace integrity, and CI governance gates."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [{ name = "Syed Marjukur Rohman" }]
 keywords = [
     "llm-as-a-judge",
+    "jepa",
+    "ai-governance",
     "evaluation",
     "benchmark",
     "position-bias",
